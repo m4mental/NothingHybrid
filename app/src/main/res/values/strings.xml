@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">NothingHybrid</string>
+    <string name="app_description">Modular Nothing OS 5.0 (Android 17) customization suite for Nothing Phone (2a) on libxposed API 101/102 (Vector / LSPosed 2).</string>
+</resources>

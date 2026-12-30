@@ -1,0 +1,189 @@
+package io.github.nothinghybrid.core
+
+/**
+ * Single source of truth for all roadmap features displayed in the UI and wired into the registry.
+ */
+object FeatureCatalog {
+    val all: List<FeatureSpec> = listOf(
+        // Phase 1: Safe live diagnostics hooks
+        FeatureSpec(
+            id = "launcher_diagnostics",
+            title = "Launcher Diagnostics Probe",
+            description = "Safely hooks Launcher Application.onCreate() to verify API 101/102 binding and build version.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_1,
+            inspiration = "NothingHybrid Core",
+            defaultEnabled = true,
+            isLiveNow = true,
+        ),
+        FeatureSpec(
+            id = "systemui_diagnostics",
+            title = "SystemUI Diagnostics Probe",
+            description = "Safely logs SystemUI process attach and verifies RemotePreferences sync.",
+            category = FeatureCategory.SYSTEM_UI,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_1,
+            inspiration = "NothingHybrid Core",
+            defaultEnabled = false,
+            isLiveNow = true,
+        ),
+
+        // Phase 2: Nothing Launcher
+        FeatureSpec(
+            id = "launcher_grid_padding",
+            title = "Custom Grid & Label Visibility",
+            description = "Override home rows/columns, icon gap, and hide labels on home screen only.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Custom",
+        ),
+        FeatureSpec(
+            id = "launcher_gestures",
+            title = "Home Gestures (Double-Tap / Swipe)",
+            description = "Configure double-tap lock/Glyph torch and swipe-down target (Notifications vs QS vs Search).",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Custom",
+        ),
+        FeatureSpec(
+            id = "launcher_drawer_folders",
+            title = "Custom App Drawer Folders",
+            description = "Add custom drawer folders alongside Smart categories with animated dot-matrix or emoji covers.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Nothing2Something",
+        ),
+        FeatureSpec(
+            id = "launcher_mono_icons",
+            title = "Auto-Monochrome & Dot-Matrix Icons",
+            description = "Apply Nothing-style monochrome tinting to unsupported third-party icons.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Nothing2Something",
+        ),
+        FeatureSpec(
+            id = "launcher_landscape",
+            title = "Landscape Home & Drawer",
+            description = "Allow home screen, app drawer, and widget cards to rotate cleanly into landscape.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Nothing2Something",
+        ),
+        FeatureSpec(
+            id = "launcher_widget_stack",
+            title = "Widget Stacking",
+            description = "Stack same-size widgets inside one home slot with swipe switching and dot indicators.",
+            category = FeatureCategory.LAUNCHER,
+            scope = Scopes.LAUNCHER,
+            phase = HookPhase.PHASE_2,
+            inspiration = "Community Request",
+        ),
+
+        // Phase 3: Recents & Motion
+        FeatureSpec(
+            id = "motion_corner_radius",
+            title = "Phone (2a) Corner Radius & Fluid Motion",
+            description = "Tune app open/close animation corner radius specifically to Nothing Phone (2a) bezel curves.",
+            category = FeatureCategory.RECENTS,
+            scope = Scopes.SYSTEM_SERVER,
+            phase = HookPhase.PHASE_3,
+            inspiration = "NothingKit",
+        ),
+        FeatureSpec(
+            id = "recents_pill_extras",
+            title = "Recents Pill Menu & RAM Bar",
+            description = "Show live RAM usage in Recents and add quick Lock/Pin and Clear actions to the pill menu.",
+            category = FeatureCategory.RECENTS,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_3,
+            inspiration = "Nothing2Something / NothingKit",
+        ),
+        FeatureSpec(
+            id = "ui_real_blur",
+            title = "Real Blur & Lucent Translucency",
+            description = "Fine-tune real Gaussian blur and Lucent glass opacity with lightweight Dimensity 7200 Pro fallback.",
+            category = FeatureCategory.RECENTS,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_3,
+            inspiration = "NothingKit",
+        ),
+
+        // Phase 4: SystemUI & Settings
+        FeatureSpec(
+            id = "sysui_split_shade_ratio",
+            title = "Split Shade Swipe Ratio",
+            description = "Customize top edge split percentage between Notifications and Quick Settings panels.",
+            category = FeatureCategory.SYSTEM_UI,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_4,
+            inspiration = "Custom",
+        ),
+        FeatureSpec(
+            id = "sysui_statusbar_icons",
+            title = "Hide Extra Status Bar Icons",
+            description = "Hide SIM, alarm, silent mode, or network type icons and swap Bluetooth icon for Nothing earbud glyph.",
+            category = FeatureCategory.SYSTEM_UI,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_4,
+            inspiration = "Nothing Tweaks",
+        ),
+        FeatureSpec(
+            id = "sysui_ndot_hybrid_clock",
+            title = "Ndot / Geist Hybrid Clock",
+            description = "Keep clean Geist body font while restoring classic Ndot dot-matrix style for status bar & clock headers.",
+            category = FeatureCategory.SYSTEM_UI,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_4,
+            inspiration = "Nothing2Something",
+        ),
+        FeatureSpec(
+            id = "sysui_mono_notif_icons",
+            title = "Monochrome Notification Icons",
+            description = "Tint large colored OS 5.0 notification icons to match the monochrome Nothing icon theme.",
+            category = FeatureCategory.SYSTEM_UI,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_4,
+            inspiration = "Community Request",
+        ),
+        FeatureSpec(
+            id = "settings_shortcut_entry",
+            title = "Show in Android Settings",
+            description = "Insert a NothingHybrid shortcut card at the top of the system Settings app.",
+            category = FeatureCategory.SETTINGS,
+            scope = Scopes.SETTINGS,
+            phase = HookPhase.PHASE_4,
+            inspiration = "Nothing Tweaks",
+        ),
+
+        // Phase 5: Phone (2a) Extras
+        FeatureSpec(
+            id = "extras_live_glyph_bridge",
+            title = "Live Updates → Glyph Bridge",
+            description = "Mirror Android 17 status bar Live Update progress onto the Phone (2a) Glyph LED strip.",
+            category = FeatureCategory.EXTRAS,
+            scope = Scopes.SYSTEM_UI,
+            phase = HookPhase.PHASE_5,
+            inspiration = "Phone (2a) Exclusive",
+        ),
+        FeatureSpec(
+            id = "extras_refresh_rules",
+            title = "Per-App Refresh Rate & Away Time Link",
+            description = "Enforce 60/90/120Hz rules per app and drop to 60Hz automatically during Away Time focus sessions.",
+            category = FeatureCategory.EXTRAS,
+            scope = Scopes.SYSTEM_SERVER,
+            phase = HookPhase.PHASE_5,
+            inspiration = "Custom",
+        ),
+    )
+
+    fun byCategory(category: FeatureCategory): List<FeatureSpec> =
+        all.filter { it.category == category }
+
+    fun byId(id: String): FeatureSpec? = all.firstOrNull { it.id == id }
+}
