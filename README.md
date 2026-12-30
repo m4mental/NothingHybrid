@@ -50,6 +50,14 @@ Inspired by the feature concepts of **Nothing2Something**, **NothingKit**, and *
 | `launcher_drawer_folders` | Config UI + JSON codec + `AllAppsContainerView` probe | Pending Phone (2a) NOS 5.0 mapping |
 | `launcher_widget_stack` | Dot-indicator config + `LauncherAppWidgetHostView` probe | Pending Phone (2a) NOS 5.0 mapping |
 
+## Phase 3 Status (Recents, Corner Radius & Blur/Lucent)
+
+| Hook | Scope | Strategy | Status |
+| :--- | :--- | :--- | :--- |
+| `FrameworkCornerRadiusHook` | `system` (`system_server`) | Cached `Resources.getDimensionPixelSize()` for `rounded_corner_radius*` | Live (reboot after toggle) |
+| `SystemUiBlurAndLucentHook` | `com.android.systemui` | `Window.setBackgroundBlurRadius()` + `LayoutParams.setBlurBehindRadius()` w/ thermal cap | Live |
+| `SystemUiRecentsExtrasHook` | `com.android.systemui` | `RecentsView` / `TaskView` / `OverviewActionsView` probe + RAM helper | Pending NOS 5.0 mapping |
+
 ## Next Step (Phone 2a NOS 5.0 APK Mapping)
 
 Pull exact APKs from your Phone (2a) NOS 5.0 build:

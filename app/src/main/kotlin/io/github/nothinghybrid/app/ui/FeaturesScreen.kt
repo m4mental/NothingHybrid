@@ -45,6 +45,7 @@ fun FeaturesScreen(
     onCategoryToggle: (FeatureCategory, Boolean) -> Unit,
     onFeatureToggle: (String, Boolean) -> Unit,
     onLauncherConfigUpdate: ((io.github.nothinghybrid.core.LauncherConfig) -> io.github.nothinghybrid.core.LauncherConfig) -> Unit,
+    onMotionConfigUpdate: ((io.github.nothinghybrid.core.MotionConfig) -> io.github.nothinghybrid.core.MotionConfig) -> Unit,
     onAddDrawerFolder: (String, String) -> Unit,
     onRemoveDrawerFolder: (String) -> Unit,
 ) {
@@ -120,6 +121,15 @@ fun FeaturesScreen(
                     onUpdate = onLauncherConfigUpdate,
                     onAddFolder = onAddDrawerFolder,
                     onRemoveFolder = onRemoveDrawerFolder,
+                )
+            }
+        }
+
+        if (selectedCategory == FeatureCategory.RECENTS) {
+            item {
+                MotionSettingsPanel(
+                    config = config.motionConfig,
+                    onUpdate = onMotionConfigUpdate,
                 )
             }
         }

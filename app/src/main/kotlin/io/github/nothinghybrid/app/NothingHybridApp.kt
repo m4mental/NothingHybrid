@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.os.UserManager
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
+import io.github.nothinghybrid.core.BlurPreset
 import io.github.nothinghybrid.core.CustomDrawerFolder
 import io.github.nothinghybrid.core.DrawerFolderCodec
 import io.github.nothinghybrid.core.FeatureCatalog
@@ -14,6 +15,8 @@ import io.github.nothinghybrid.core.GestureAction
 import io.github.nothinghybrid.core.LandscapeMode
 import io.github.nothinghybrid.core.LauncherConfig
 import io.github.nothinghybrid.core.LauncherPrefsKeys
+import io.github.nothinghybrid.core.MotionConfig
+import io.github.nothinghybrid.core.MotionPrefsKeys
 import io.github.nothinghybrid.core.PrefsKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +37,7 @@ data class ConfigUiState(
     val categoryEnabled: Map<FeatureCategory, Boolean> = FeatureCategory.entries.associateWith { it.defaultEnabled },
     val featureEnabled: Map<String, Boolean> = FeatureCatalog.all.associate { it.id to it.defaultEnabled },
     val launcherConfig: LauncherConfig = LauncherConfig(),
+    val motionConfig: MotionConfig = MotionConfig(),
     val lastSyncNote: String = "Local cache",
 )
 
@@ -128,6 +132,12 @@ class NothingHybridApp : Application() {
         persistLauncherConfig(next)
     }
 
+    fun updateMotionConfig(transform: (MotionConfig) -> MotionConfig) {
+        val next = transform(_configState.value.motionConfig).clamped()
+        _configState.update { it.copy(motionConfig = next) }
+        persistMotionConfig(next)
+    }
+
     fun addDrawerFolder(title: String, emoji: String) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
@@ -174,7 +184,7 @@ class NothingHybridApp : Application() {
                 }
 
                 override fun onScopeRequestFailed(message: String) {
-                    appendLog("Scope request failed: $message")
+                    appendLog("Scope request failed: ${message}")
                 }
             })
         }.onFailure {
@@ -227,14 +237,57 @@ class NothingHybridApp : Application() {
             drawerFolders = DrawerFolderCodec.decode(prefs.getString(LauncherPrefsKeys.DRAWER_FOLDERS_JSON, null)),
             widgetStackShowDots = prefs.getBoolean(LauncherPrefsKeys.WIDGET_STACK_SHOW_DOTS, true),
         ).clamped()
+        val motion = MotionConfig(
+            cornerRadiusOverrideEnabled = prefs.getBoolean(MotionPrefsKeys.CORNER_RADIUS_OVERRIDE_ENABLED, false),
+            cornerRadiusDp = prefs.getInt(MotionPrefsKeys.CORNER_RADIUS_DP, MotionConfig.DEFAULT_PHONE2A_CORNER_DP),
+            animationSpeedPercent = prefs.getInt(MotionPrefsKeys.ANIMATION_SPEED_PERCENT, 100),
+            blurOverrideEnabled = prefs.getBoolean(MotionPrefsKeys.BLUR_OVERRIDE_ENABLED, false),
+            blurPreset = BlurPreset.fromId(prefs.getString(MotionPrefsKeys.BLUR_PRESET, BlurPreset.LUCENT.id)),
+            blurRadiusPx = prefs.getInt(MotionPrefsKeys.BLUR_RADIUS_PX, 48),
+            lucentAlphaPercent = prefs.getInt(MotionPrefsKeys.LUCENT_ALPHA_PERCENT, 62),
+            thermalSafeBlur = prefs.getBoolean(MotionPrefsKeys.THERMAL_SAFE_BLUR, true),
+            recentsRamBarEnabled = prefs.getBoolean(MotionPrefsKeys.RECENTS_RAM_BAR_ENABLED, true),
+            recentsPillLockEnabled = prefs.getBoolean(MotionPrefsKeys.RECENTS_PILL_LOCK_ENABLED, false),
+            recentsKillAllEnabled = prefs.getBoolean(MotionPrefsKeys.RECENTS_KILL_ALL_ENABLED, false),
+        ).clamped()
 
         _configState.value = ConfigUiState(
             masterEnabled = master,
             categoryEnabled = categories,
             featureEnabled = features,
             launcherConfig = launcher,
+            motionConfig = motion,
             lastSyncNote = source,
         )
+    }
+
+    private fun persistMotionConfig(cfg: MotionConfig) {
+        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
+            editor.putBoolean(MotionPrefsKeys.CORNER_RADIUS_OVERRIDE_ENABLED, cfg.cornerRadiusOverrideEnabled)
+                .putInt(MotionPrefsKeys.CORNER_RADIUS_DP, cfg.cornerRadiusDp)
+                .putInt(MotionPrefsKeys.ANIMATION_SPEED_PERCENT, cfg.animationSpeedPercent)
+                .putBoolean(MotionPrefsKeys.BLUR_OVERRIDE_ENABLED, cfg.blurOverrideEnabled)
+                .putString(MotionPrefsKeys.BLUR_PRESET, cfg.blurPreset.id)
+                .putInt(MotionPrefsKeys.BLUR_RADIUS_PX, cfg.blurRadiusPx)
+                .putInt(MotionPrefsKeys.LUCENT_ALPHA_PERCENT, cfg.lucentAlphaPercent)
+                .putBoolean(MotionPrefsKeys.THERMAL_SAFE_BLUR, cfg.thermalSafeBlur)
+                .putBoolean(MotionPrefsKeys.RECENTS_RAM_BAR_ENABLED, cfg.recentsRamBarEnabled)
+                .putBoolean(MotionPrefsKeys.RECENTS_PILL_LOCK_ENABLED, cfg.recentsPillLockEnabled)
+                .putBoolean(MotionPrefsKeys.RECENTS_KILL_ALL_ENABLED, cfg.recentsKillAllEnabled)
+        }
+        deviceProtectedPrefs().edit().also(writer).apply()
+        val bound = service
+        if (bound != null) {
+            runCatching {
+                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
+                _configState.update { it.copy(lastSyncNote = "Motion config synced") }
+            }.onFailure {
+                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
+                appendLog("Motion config remote sync failed: ${it.message}")
+            }
+        } else {
+            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
+        }
     }
 
     private fun persistLauncherConfig(cfg: LauncherConfig) {

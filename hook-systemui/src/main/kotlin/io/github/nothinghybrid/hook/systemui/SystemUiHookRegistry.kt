@@ -55,8 +55,8 @@ private class PendingSystemUiHook(featureId: String) : HookModule {
 object SystemUiHookRegistry {
     fun modules(): List<HookModule> = listOf(
         SystemUiDiagnosticsHook(),
-        PendingSystemUiHook("recents_pill_extras"),
-        PendingSystemUiHook("ui_real_blur"),
+        SystemUiRecentsExtrasHook(),
+        SystemUiBlurAndLucentHook(),
         PendingSystemUiHook("sysui_split_shade_ratio"),
         PendingSystemUiHook("sysui_statusbar_icons"),
         PendingSystemUiHook("sysui_ndot_hybrid_clock"),
