@@ -29,8 +29,8 @@ Inspired by the feature concepts of **Nothing2Something**, **NothingKit**, and *
 
 ## Verify Phase 1 on Phone (2a)
 
-1. Install the debug APK and enable **NothingHybrid** in Vector / LSPosed 2.
-2. Enable scope **`com.nothing.launcher`** first (safest scope — no bootloop risk).
+1. Install the signed APK and enable **NothingHybrid** in Vector / LSPosed 2.
+2. All recommended scopes (`com.nothing.launcher`, `com.android.systemui`, `com.android.settings`, `system`) are **auto-selected automatically** via `staticScope=true` in `META-INF/xposed/module.prop` (no manual ticking needed).
 3. Open **NothingHybrid** app → verify the status pill turns green with your API version (101/102).
 4. Tap **RESTART LAUNCHER** and run:
    ```bash
