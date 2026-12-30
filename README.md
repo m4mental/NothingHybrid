@@ -38,7 +38,19 @@ Inspired by the feature concepts of **Nothing2Something**, **NothingKit**, and *
    ```
    You should see `Attached to com.nothing.launcher <version> | API=102`.
 
-## Next Step (Phase 2 Mapping)
+## Phase 2 Status (Nothing Launcher)
+
+| Hook | Strategy | Status |
+| :--- | :--- | :--- |
+| `LauncherDiagnosticsHook` | `Application.onCreate()` probe | Live |
+| `LauncherLandscapeHook` | `Activity.onCreate()` + `setRequestedOrientation()` | Live (OS-update resilient) |
+| `LauncherGestureHook` | `Activity.dispatchTouchEvent()` + `GestureDetector` | Live (Double-tap & Swipe-down) |
+| `LauncherGridAndLabelHook` | AOSP Launcher3 `InvariantDeviceProfile` / `BubbleTextView` | Live candidate hook + safe fallback |
+| `LauncherMonoIconHook` | `BubbleTextView.setIcon(Drawable)` + `ColorMatrixColorFilter` | Live candidate hook + safe fallback |
+| `launcher_drawer_folders` | Config UI + JSON codec + `AllAppsContainerView` probe | Pending Phone (2a) NOS 5.0 mapping |
+| `launcher_widget_stack` | Dot-indicator config + `LauncherAppWidgetHostView` probe | Pending Phone (2a) NOS 5.0 mapping |
+
+## Next Step (Phone 2a NOS 5.0 APK Mapping)
 
 Pull exact APKs from your Phone (2a) NOS 5.0 build:
 
@@ -47,4 +59,8 @@ chmod +x scripts/pull_nos5_apks.sh
 ./scripts/pull_nos5_apks.sh
 ```
 
-Inspect `nos5_apks/com.nothing.launcher.apk` in `jadx-gui` and map the real classes/methods before replacing the `PendingLauncherHook` stubs in `hook-launcher/`.
+Inspect `nos5_apks/com.nothing.launcher.apk` in `jadx-gui` and map the real classes/methods to complete `launcher_drawer_folders`, `launcher_widget_stack`, and Phase 3 (`Recents` / `Corner Radius` / `SystemUI`).
+
+## License
+
+MIT — inspired conceptually by **Nothing2Something**, **NothingKit**, and **Nothing Tweaks**, cleanly re-implemented from scratch on `libxposed` API 101/102.

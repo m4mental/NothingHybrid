@@ -44,6 +44,9 @@ fun FeaturesScreen(
     config: ConfigUiState,
     onCategoryToggle: (FeatureCategory, Boolean) -> Unit,
     onFeatureToggle: (String, Boolean) -> Unit,
+    onLauncherConfigUpdate: ((io.github.nothinghybrid.core.LauncherConfig) -> io.github.nothinghybrid.core.LauncherConfig) -> Unit,
+    onAddDrawerFolder: (String, String) -> Unit,
+    onRemoveDrawerFolder: (String) -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf(FeatureCategory.LAUNCHER) }
     val categoryEnabled = config.categoryEnabled[selectedCategory] ?: selectedCategory.defaultEnabled
@@ -107,6 +110,17 @@ fun FeaturesScreen(
                         ),
                     )
                 }
+            }
+        }
+
+        if (selectedCategory == FeatureCategory.LAUNCHER) {
+            item {
+                LauncherSettingsPanel(
+                    config = config.launcherConfig,
+                    onUpdate = onLauncherConfigUpdate,
+                    onAddFolder = onAddDrawerFolder,
+                    onRemoveFolder = onRemoveDrawerFolder,
+                )
             }
         }
 
