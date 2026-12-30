@@ -20,13 +20,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK (API 37.0)
-        uses: android-actions/setup-android@v3
-
       - name: Install Android 17 platform and build-tools
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+          SDKM="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37.0" "build-tools;37.0.0"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
