@@ -1,2 +1,6 @@
 -keep class * extends io.github.libxposed.api.XposedModule { public <init>(); }
 -keep class io.github.nothinghybrid.app.xposed.HybridEntry { *; }
+-keep class io.github.nothinghybrid.core.** { *; }
+-keep class io.github.nothinghybrid.hook.** { *; }
+-keep class io.github.libxposed.service.** { *; }
+-dontwarn io.github.libxposed.api.**
