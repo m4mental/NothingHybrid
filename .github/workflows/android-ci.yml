@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -32,12 +32,19 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Run unit tests and build debug APK
-        run: ./gradlew :core:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Run unit tests and build debug + release APKs
+        run: ./gradlew :core:testDebugUnitTest :app:assembleDebug :app:assembleRelease --no-daemon
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NothingHybrid-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      - name: Upload unsigned release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NothingHybrid-release-unsigned-apk
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           retention-days: 14

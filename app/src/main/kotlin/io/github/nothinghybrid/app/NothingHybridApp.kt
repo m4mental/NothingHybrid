@@ -6,10 +6,14 @@ import android.content.SharedPreferences
 import android.os.UserManager
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
+import io.github.nothinghybrid.core.BackupCodec
+import io.github.nothinghybrid.core.BackupSnapshot
 import io.github.nothinghybrid.core.BlurPreset
 import io.github.nothinghybrid.core.ClockStyle
 import io.github.nothinghybrid.core.CustomDrawerFolder
 import io.github.nothinghybrid.core.DrawerFolderCodec
+import io.github.nothinghybrid.core.ExtrasConfig
+import io.github.nothinghybrid.core.ExtrasPrefsKeys
 import io.github.nothinghybrid.core.FeatureCatalog
 import io.github.nothinghybrid.core.FeatureCategory
 import io.github.nothinghybrid.core.GestureAction
@@ -19,6 +23,9 @@ import io.github.nothinghybrid.core.LauncherPrefsKeys
 import io.github.nothinghybrid.core.MotionConfig
 import io.github.nothinghybrid.core.MotionPrefsKeys
 import io.github.nothinghybrid.core.PrefsKeys
+import io.github.nothinghybrid.core.RefreshHz
+import io.github.nothinghybrid.core.RefreshRule
+import io.github.nothinghybrid.core.RefreshRuleCodec
 import io.github.nothinghybrid.core.StatusBarIconSlot
 import io.github.nothinghybrid.core.SystemUiConfig
 import io.github.nothinghybrid.core.SystemUiPrefsKeys
@@ -43,6 +50,7 @@ data class ConfigUiState(
     val launcherConfig: LauncherConfig = LauncherConfig(),
     val motionConfig: MotionConfig = MotionConfig(),
     val systemUiConfig: SystemUiConfig = SystemUiConfig(),
+    val extrasConfig: ExtrasConfig = ExtrasConfig(),
     val lastSyncNote: String = "Local cache",
 )
 
@@ -149,6 +157,12 @@ class NothingHybridApp : Application() {
         persistSystemUiConfig(next)
     }
 
+    fun updateExtrasConfig(transform: (ExtrasConfig) -> ExtrasConfig) {
+        val next = transform(_configState.value.extrasConfig).clamped()
+        _configState.update { it.copy(extrasConfig = next) }
+        persistExtrasConfig(next)
+    }
+
     fun addDrawerFolder(title: String, emoji: String) {
         val trimmed = title.trim()
         if (trimmed.isEmpty()) return
@@ -164,6 +178,65 @@ class NothingHybridApp : Application() {
     fun removeDrawerFolder(id: String) {
         updateLauncherConfig { cfg ->
             cfg.copy(drawerFolders = cfg.drawerFolders.filterNot { it.id == id })
+        }
+    }
+
+    fun addRefreshRule(packageName: String, hz: Int) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        updateExtrasConfig { cfg ->
+            val updated = cfg.refreshRules.filterNot { it.packageName == pkg } +
+                RefreshRule(packageName = pkg, targetHz = hz)
+            cfg.copy(refreshRules = updated)
+        }
+        appendLog("Added refresh rule: $pkg -> $hz Hz")
+    }
+
+    fun removeRefreshRule(packageName: String) {
+        updateExtrasConfig { cfg ->
+            cfg.copy(refreshRules = cfg.refreshRules.filterNot { it.packageName == packageName })
+        }
+    }
+
+    fun exportBackupJson(): String {
+        val state = _configState.value
+        val snapshot = BackupSnapshot(
+            masterEnabled = state.masterEnabled,
+            categoryEnabled = state.categoryEnabled.mapKeys { it.key.id },
+            featureEnabled = state.featureEnabled,
+            launcherConfig = state.launcherConfig,
+            motionConfig = state.motionConfig,
+            systemUiConfig = state.systemUiConfig,
+            extrasConfig = state.extrasConfig,
+        )
+        return BackupCodec.encode(snapshot)
+    }
+
+    fun importBackupJson(raw: String): Result<Unit> = BackupCodec.decode(raw).map { snap ->
+        val categories = FeatureCategory.entries.associateWith {
+            snap.categoryEnabled[it.id] ?: it.defaultEnabled
+        }
+        val features = FeatureCatalog.all.associate {
+            it.id to (snap.featureEnabled[it.id] ?: it.defaultEnabled)
+        }
+        _configState.value = ConfigUiState(
+            masterEnabled = snap.masterEnabled,
+            categoryEnabled = categories,
+            featureEnabled = features,
+            launcherConfig = snap.launcherConfig,
+            motionConfig = snap.motionConfig,
+            systemUiConfig = snap.systemUiConfig,
+            extrasConfig = snap.extrasConfig,
+            lastSyncNote = "Backup restored",
+        )
+        writePrefs("Backup restored") { editor ->
+            editor.putBoolean(PrefsKeys.MASTER_ENABLED, snap.masterEnabled)
+            categories.forEach { (cat, on) -> editor.putBoolean(PrefsKeys.categoryKey(cat), on) }
+            features.forEach { (id, on) -> editor.putBoolean(PrefsKeys.featureKey(id), on) }
+            writeLauncher(editor, snap.launcherConfig)
+            writeMotion(editor, snap.motionConfig)
+            writeSystemUi(editor, snap.systemUiConfig)
+            writeExtras(editor, snap.extrasConfig)
         }
     }
 
@@ -195,7 +268,7 @@ class NothingHybridApp : Application() {
                 }
 
                 override fun onScopeRequestFailed(message: String) {
-                    appendLog("Scope request failed: ${message}")
+                    appendLog("Scope request failed: $message")
                 }
             })
         }.onFailure {
@@ -280,6 +353,19 @@ class NothingHybridApp : Application() {
             monoNotifContrastPercent = prefs.getInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, 115),
             settingsShortcutEnabled = prefs.getBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, true),
         ).clamped()
+        val extras = ExtrasConfig(
+            glyphBridgeEnabled = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_BRIDGE_ENABLED, false),
+            glyphMaxBrightnessPercent = prefs.getInt(ExtrasPrefsKeys.GLYPH_MAX_BRIGHTNESS_PERCENT, 65),
+            glyphQuietHoursEnabled = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_QUIET_HOURS_ENABLED, true),
+            glyphQuietStartHour = prefs.getInt(ExtrasPrefsKeys.GLYPH_QUIET_START_HOUR, 23),
+            glyphQuietEndHour = prefs.getInt(ExtrasPrefsKeys.GLYPH_QUIET_END_HOUR, 7),
+            glyphMirrorProgress = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_PROGRESS, true),
+            glyphMirrorCharging = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_CHARGING, true),
+            refreshOverrideEnabled = prefs.getBoolean(ExtrasPrefsKeys.REFRESH_OVERRIDE_ENABLED, false),
+            awayTimeFocusActive = prefs.getBoolean(ExtrasPrefsKeys.AWAY_TIME_FOCUS_ACTIVE, false),
+            awayTimeTargetHz = prefs.getInt(ExtrasPrefsKeys.AWAY_TIME_TARGET_HZ, RefreshHz.HZ_60.hz),
+            refreshRules = RefreshRuleCodec.decode(prefs.getString(ExtrasPrefsKeys.REFRESH_RULES_JSON, null)),
+        ).clamped()
 
         _configState.value = ConfigUiState(
             masterEnabled = master,
@@ -288,116 +374,98 @@ class NothingHybridApp : Application() {
             launcherConfig = launcher,
             motionConfig = motion,
             systemUiConfig = systemUi,
+            extrasConfig = extras,
             lastSyncNote = source,
         )
     }
 
-    private fun persistSystemUiConfig(cfg: SystemUiConfig) {
-        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
-            editor.putInt(SystemUiPrefsKeys.SPLIT_SHADE_RATIO_PERCENT, cfg.splitShadeNotifRatioPercent)
-                .putBoolean(SystemUiPrefsKeys.SPLIT_SHADE_SWIPE_POLISH, cfg.splitShadeSwipePolish)
-                .putString(SystemUiPrefsKeys.HIDDEN_ICON_SLOTS, StatusBarIconSlot.encodeCsv(cfg.hiddenIconSlots))
-                .putBoolean(SystemUiPrefsKeys.NOTHING_EARBUD_ICON, cfg.nothingEarbudIcon)
-                .putBoolean(SystemUiPrefsKeys.HYBRID_CLOCK_ENABLED, cfg.hybridClockEnabled)
-                .putString(SystemUiPrefsKeys.CLOCK_STYLE, cfg.clockStyle.id)
-                .putBoolean(SystemUiPrefsKeys.CLOCK_SHOW_SECONDS, cfg.clockShowSeconds)
-                .putBoolean(SystemUiPrefsKeys.MONO_NOTIF_ICONS_ENABLED, cfg.monoNotifIconsEnabled)
-                .putInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, cfg.monoNotifContrastPercent)
-                .putBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, cfg.settingsShortcutEnabled)
-        }
+    private fun persistExtrasConfig(cfg: ExtrasConfig) =
+        writePrefs("Extras config synced") { writeExtras(it, cfg) }
+
+    private fun persistSystemUiConfig(cfg: SystemUiConfig) =
+        writePrefs("SystemUI config synced") { writeSystemUi(it, cfg) }
+
+    private fun persistMotionConfig(cfg: MotionConfig) =
+        writePrefs("Motion config synced") { writeMotion(it, cfg) }
+
+    private fun persistLauncherConfig(cfg: LauncherConfig) =
+        writePrefs("Launcher config synced") { writeLauncher(it, cfg) }
+
+    private fun persistBoolean(key: String, value: Boolean) =
+        writePrefs("Synced to RemotePreferences") { it.putBoolean(key, value) }
+
+    private fun writePrefs(label: String, writer: (SharedPreferences.Editor) -> Unit) {
         deviceProtectedPrefs().edit().also(writer).apply()
         val bound = service
         if (bound != null) {
             runCatching {
                 bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
-                _configState.update { it.copy(lastSyncNote = "SystemUI config synced") }
+                _configState.update { it.copy(lastSyncNote = label) }
             }.onFailure {
                 _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
-                appendLog("SystemUI config remote sync failed: ${it.message}")
+                appendLog("Remote sync failed: ${it.message}")
             }
         } else {
             _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
         }
     }
 
-    private fun persistMotionConfig(cfg: MotionConfig) {
-        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
-            editor.putBoolean(MotionPrefsKeys.CORNER_RADIUS_OVERRIDE_ENABLED, cfg.cornerRadiusOverrideEnabled)
-                .putInt(MotionPrefsKeys.CORNER_RADIUS_DP, cfg.cornerRadiusDp)
-                .putInt(MotionPrefsKeys.ANIMATION_SPEED_PERCENT, cfg.animationSpeedPercent)
-                .putBoolean(MotionPrefsKeys.BLUR_OVERRIDE_ENABLED, cfg.blurOverrideEnabled)
-                .putString(MotionPrefsKeys.BLUR_PRESET, cfg.blurPreset.id)
-                .putInt(MotionPrefsKeys.BLUR_RADIUS_PX, cfg.blurRadiusPx)
-                .putInt(MotionPrefsKeys.LUCENT_ALPHA_PERCENT, cfg.lucentAlphaPercent)
-                .putBoolean(MotionPrefsKeys.THERMAL_SAFE_BLUR, cfg.thermalSafeBlur)
-                .putBoolean(MotionPrefsKeys.RECENTS_RAM_BAR_ENABLED, cfg.recentsRamBarEnabled)
-                .putBoolean(MotionPrefsKeys.RECENTS_PILL_LOCK_ENABLED, cfg.recentsPillLockEnabled)
-                .putBoolean(MotionPrefsKeys.RECENTS_KILL_ALL_ENABLED, cfg.recentsKillAllEnabled)
-        }
-        deviceProtectedPrefs().edit().also(writer).apply()
-        val bound = service
-        if (bound != null) {
-            runCatching {
-                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
-                _configState.update { it.copy(lastSyncNote = "Motion config synced") }
-            }.onFailure {
-                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
-                appendLog("Motion config remote sync failed: ${it.message}")
-            }
-        } else {
-            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
-        }
+    private fun writeLauncher(editor: SharedPreferences.Editor, cfg: LauncherConfig) {
+        editor.putBoolean(LauncherPrefsKeys.GRID_OVERRIDE_ENABLED, cfg.gridOverrideEnabled)
+            .putInt(LauncherPrefsKeys.GRID_ROWS, cfg.gridRows)
+            .putInt(LauncherPrefsKeys.GRID_COLS, cfg.gridCols)
+            .putInt(LauncherPrefsKeys.ICON_SCALE_PERCENT, cfg.iconScalePercent)
+            .putBoolean(LauncherPrefsKeys.HIDE_HOME_LABELS, cfg.hideHomeLabels)
+            .putBoolean(LauncherPrefsKeys.HIDE_DRAWER_LABELS, cfg.hideDrawerLabels)
+            .putString(LauncherPrefsKeys.DOUBLE_TAP_ACTION, cfg.doubleTapAction.id)
+            .putString(LauncherPrefsKeys.SWIPE_DOWN_ACTION, cfg.swipeDownAction.id)
+            .putString(LauncherPrefsKeys.LANDSCAPE_MODE, cfg.landscapeMode.id)
+            .putInt(LauncherPrefsKeys.MONO_SATURATION_PERCENT, cfg.monoSaturationPercent)
+            .putInt(LauncherPrefsKeys.MONO_CONTRAST_PERCENT, cfg.monoContrastPercent)
+            .putBoolean(LauncherPrefsKeys.MONO_FORCE_ALL_ICONS, cfg.monoForceAllIcons)
+            .putString(LauncherPrefsKeys.DRAWER_FOLDERS_JSON, DrawerFolderCodec.encode(cfg.drawerFolders))
+            .putBoolean(LauncherPrefsKeys.WIDGET_STACK_SHOW_DOTS, cfg.widgetStackShowDots)
     }
 
-    private fun persistLauncherConfig(cfg: LauncherConfig) {
-        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
-            editor.putBoolean(LauncherPrefsKeys.GRID_OVERRIDE_ENABLED, cfg.gridOverrideEnabled)
-                .putInt(LauncherPrefsKeys.GRID_ROWS, cfg.gridRows)
-                .putInt(LauncherPrefsKeys.GRID_COLS, cfg.gridCols)
-                .putInt(LauncherPrefsKeys.ICON_SCALE_PERCENT, cfg.iconScalePercent)
-                .putBoolean(LauncherPrefsKeys.HIDE_HOME_LABELS, cfg.hideHomeLabels)
-                .putBoolean(LauncherPrefsKeys.HIDE_DRAWER_LABELS, cfg.hideDrawerLabels)
-                .putString(LauncherPrefsKeys.DOUBLE_TAP_ACTION, cfg.doubleTapAction.id)
-                .putString(LauncherPrefsKeys.SWIPE_DOWN_ACTION, cfg.swipeDownAction.id)
-                .putString(LauncherPrefsKeys.LANDSCAPE_MODE, cfg.landscapeMode.id)
-                .putInt(LauncherPrefsKeys.MONO_SATURATION_PERCENT, cfg.monoSaturationPercent)
-                .putInt(LauncherPrefsKeys.MONO_CONTRAST_PERCENT, cfg.monoContrastPercent)
-                .putBoolean(LauncherPrefsKeys.MONO_FORCE_ALL_ICONS, cfg.monoForceAllIcons)
-                .putString(LauncherPrefsKeys.DRAWER_FOLDERS_JSON, DrawerFolderCodec.encode(cfg.drawerFolders))
-                .putBoolean(LauncherPrefsKeys.WIDGET_STACK_SHOW_DOTS, cfg.widgetStackShowDots)
-        }
-        deviceProtectedPrefs().edit().also(writer).apply()
-        val bound = service
-        if (bound != null) {
-            runCatching {
-                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
-                _configState.update { it.copy(lastSyncNote = "Launcher config synced") }
-            }.onFailure {
-                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
-                appendLog("Launcher config remote sync failed: ${it.message}")
-            }
-        } else {
-            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
-        }
+    private fun writeMotion(editor: SharedPreferences.Editor, cfg: MotionConfig) {
+        editor.putBoolean(MotionPrefsKeys.CORNER_RADIUS_OVERRIDE_ENABLED, cfg.cornerRadiusOverrideEnabled)
+            .putInt(MotionPrefsKeys.CORNER_RADIUS_DP, cfg.cornerRadiusDp)
+            .putInt(MotionPrefsKeys.ANIMATION_SPEED_PERCENT, cfg.animationSpeedPercent)
+            .putBoolean(MotionPrefsKeys.BLUR_OVERRIDE_ENABLED, cfg.blurOverrideEnabled)
+            .putString(MotionPrefsKeys.BLUR_PRESET, cfg.blurPreset.id)
+            .putInt(MotionPrefsKeys.BLUR_RADIUS_PX, cfg.blurRadiusPx)
+            .putInt(MotionPrefsKeys.LUCENT_ALPHA_PERCENT, cfg.lucentAlphaPercent)
+            .putBoolean(MotionPrefsKeys.THERMAL_SAFE_BLUR, cfg.thermalSafeBlur)
+            .putBoolean(MotionPrefsKeys.RECENTS_RAM_BAR_ENABLED, cfg.recentsRamBarEnabled)
+            .putBoolean(MotionPrefsKeys.RECENTS_PILL_LOCK_ENABLED, cfg.recentsPillLockEnabled)
+            .putBoolean(MotionPrefsKeys.RECENTS_KILL_ALL_ENABLED, cfg.recentsKillAllEnabled)
     }
 
-    private fun persistBoolean(key: String, value: Boolean) {
-        deviceProtectedPrefs().edit().putBoolean(key, value).apply()
-        val bound = service
-        if (bound != null) {
-            runCatching {
-                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG)
-                    .edit()
-                    .putBoolean(key, value)
-                    .apply()
-                _configState.update { it.copy(lastSyncNote = "Synced to RemotePreferences") }
-            }.onFailure {
-                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
-                appendLog("Remote write failed for $key: ${it.message}")
-            }
-        } else {
-            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
-        }
+    private fun writeSystemUi(editor: SharedPreferences.Editor, cfg: SystemUiConfig) {
+        editor.putInt(SystemUiPrefsKeys.SPLIT_SHADE_RATIO_PERCENT, cfg.splitShadeNotifRatioPercent)
+            .putBoolean(SystemUiPrefsKeys.SPLIT_SHADE_SWIPE_POLISH, cfg.splitShadeSwipePolish)
+            .putString(SystemUiPrefsKeys.HIDDEN_ICON_SLOTS, StatusBarIconSlot.encodeCsv(cfg.hiddenIconSlots))
+            .putBoolean(SystemUiPrefsKeys.NOTHING_EARBUD_ICON, cfg.nothingEarbudIcon)
+            .putBoolean(SystemUiPrefsKeys.HYBRID_CLOCK_ENABLED, cfg.hybridClockEnabled)
+            .putString(SystemUiPrefsKeys.CLOCK_STYLE, cfg.clockStyle.id)
+            .putBoolean(SystemUiPrefsKeys.CLOCK_SHOW_SECONDS, cfg.clockShowSeconds)
+            .putBoolean(SystemUiPrefsKeys.MONO_NOTIF_ICONS_ENABLED, cfg.monoNotifIconsEnabled)
+            .putInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, cfg.monoNotifContrastPercent)
+            .putBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, cfg.settingsShortcutEnabled)
+    }
+
+    private fun writeExtras(editor: SharedPreferences.Editor, cfg: ExtrasConfig) {
+        editor.putBoolean(ExtrasPrefsKeys.GLYPH_BRIDGE_ENABLED, cfg.glyphBridgeEnabled)
+            .putInt(ExtrasPrefsKeys.GLYPH_MAX_BRIGHTNESS_PERCENT, cfg.glyphMaxBrightnessPercent)
+            .putBoolean(ExtrasPrefsKeys.GLYPH_QUIET_HOURS_ENABLED, cfg.glyphQuietHoursEnabled)
+            .putInt(ExtrasPrefsKeys.GLYPH_QUIET_START_HOUR, cfg.glyphQuietStartHour)
+            .putInt(ExtrasPrefsKeys.GLYPH_QUIET_END_HOUR, cfg.glyphQuietEndHour)
+            .putBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_PROGRESS, cfg.glyphMirrorProgress)
+            .putBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_CHARGING, cfg.glyphMirrorCharging)
+            .putBoolean(ExtrasPrefsKeys.REFRESH_OVERRIDE_ENABLED, cfg.refreshOverrideEnabled)
+            .putBoolean(ExtrasPrefsKeys.AWAY_TIME_FOCUS_ACTIVE, cfg.awayTimeFocusActive)
+            .putInt(ExtrasPrefsKeys.AWAY_TIME_TARGET_HZ, cfg.awayTimeTargetHz)
+            .putString(ExtrasPrefsKeys.REFRESH_RULES_JSON, RefreshRuleCodec.encode(cfg.refreshRules))
     }
 
     private fun getRemoteOrLocalPrefs(): SharedPreferences? =
