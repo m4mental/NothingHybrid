@@ -6,8 +6,14 @@ import android.content.SharedPreferences
 import android.os.UserManager
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
+import io.github.nothinghybrid.core.CustomDrawerFolder
+import io.github.nothinghybrid.core.DrawerFolderCodec
 import io.github.nothinghybrid.core.FeatureCatalog
 import io.github.nothinghybrid.core.FeatureCategory
+import io.github.nothinghybrid.core.GestureAction
+import io.github.nothinghybrid.core.LandscapeMode
+import io.github.nothinghybrid.core.LauncherConfig
+import io.github.nothinghybrid.core.LauncherPrefsKeys
 import io.github.nothinghybrid.core.PrefsKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +33,7 @@ data class ConfigUiState(
     val masterEnabled: Boolean = true,
     val categoryEnabled: Map<FeatureCategory, Boolean> = FeatureCategory.entries.associateWith { it.defaultEnabled },
     val featureEnabled: Map<String, Boolean> = FeatureCatalog.all.associate { it.id to it.defaultEnabled },
+    val launcherConfig: LauncherConfig = LauncherConfig(),
     val lastSyncNote: String = "Local cache",
 )
 
@@ -115,6 +122,30 @@ class NothingHybridApp : Application() {
         persistBoolean(PrefsKeys.featureKey(featureId), enabled)
     }
 
+    fun updateLauncherConfig(transform: (LauncherConfig) -> LauncherConfig) {
+        val next = transform(_configState.value.launcherConfig).clamped()
+        _configState.update { it.copy(launcherConfig = next) }
+        persistLauncherConfig(next)
+    }
+
+    fun addDrawerFolder(title: String, emoji: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        val folder = CustomDrawerFolder(
+            id = "fld_${System.currentTimeMillis()}",
+            title = trimmed,
+            coverEmoji = emoji.trim().ifEmpty { "✦" },
+        )
+        updateLauncherConfig { it.copy(drawerFolders = it.drawerFolders + folder) }
+        appendLog("Added drawer folder: ${folder.coverEmoji} ${folder.title}")
+    }
+
+    fun removeDrawerFolder(id: String) {
+        updateLauncherConfig { cfg ->
+            cfg.copy(drawerFolders = cfg.drawerFolders.filterNot { it.id == id })
+        }
+    }
+
     fun resetCrashGuard(scope: String) {
         persistBoolean(PrefsKeys.scopeDisabledKey(scope), false)
         getRemoteOrLocalPrefs()?.edit()
@@ -156,8 +187,7 @@ class NothingHybridApp : Application() {
     }
 
     private fun loadLocalConfigIfUnlocked() {
-        val prefs = deviceProtectedPrefs()
-        readPrefsIntoState(prefs, source = "Device-protected cache")
+        readPrefsIntoState(deviceProtectedPrefs(), source = "Device-protected cache")
     }
 
     private fun syncFromRemotePrefs(boundService: XposedService) {
@@ -177,12 +207,66 @@ class NothingHybridApp : Application() {
         val features = FeatureCatalog.all.associate {
             it.id to prefs.getBoolean(PrefsKeys.featureKey(it.id), it.defaultEnabled)
         }
+        val launcher = LauncherConfig(
+            gridOverrideEnabled = prefs.getBoolean(LauncherPrefsKeys.GRID_OVERRIDE_ENABLED, false),
+            gridRows = prefs.getInt(LauncherPrefsKeys.GRID_ROWS, LauncherConfig.DEFAULT_GRID_ROWS),
+            gridCols = prefs.getInt(LauncherPrefsKeys.GRID_COLS, LauncherConfig.DEFAULT_GRID_COLS),
+            iconScalePercent = prefs.getInt(LauncherPrefsKeys.ICON_SCALE_PERCENT, 100),
+            hideHomeLabels = prefs.getBoolean(LauncherPrefsKeys.HIDE_HOME_LABELS, false),
+            hideDrawerLabels = prefs.getBoolean(LauncherPrefsKeys.HIDE_DRAWER_LABELS, false),
+            doubleTapAction = GestureAction.fromId(prefs.getString(LauncherPrefsKeys.DOUBLE_TAP_ACTION, null)),
+            swipeDownAction = GestureAction.fromId(
+                prefs.getString(LauncherPrefsKeys.SWIPE_DOWN_ACTION, GestureAction.NOTIFICATIONS.id),
+            ),
+            landscapeMode = LandscapeMode.fromId(
+                prefs.getString(LauncherPrefsKeys.LANDSCAPE_MODE, LandscapeMode.FULL_SENSOR.id),
+            ),
+            monoSaturationPercent = prefs.getInt(LauncherPrefsKeys.MONO_SATURATION_PERCENT, 0),
+            monoContrastPercent = prefs.getInt(LauncherPrefsKeys.MONO_CONTRAST_PERCENT, 115),
+            monoForceAllIcons = prefs.getBoolean(LauncherPrefsKeys.MONO_FORCE_ALL_ICONS, false),
+            drawerFolders = DrawerFolderCodec.decode(prefs.getString(LauncherPrefsKeys.DRAWER_FOLDERS_JSON, null)),
+            widgetStackShowDots = prefs.getBoolean(LauncherPrefsKeys.WIDGET_STACK_SHOW_DOTS, true),
+        ).clamped()
+
         _configState.value = ConfigUiState(
             masterEnabled = master,
             categoryEnabled = categories,
             featureEnabled = features,
+            launcherConfig = launcher,
             lastSyncNote = source,
         )
+    }
+
+    private fun persistLauncherConfig(cfg: LauncherConfig) {
+        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
+            editor.putBoolean(LauncherPrefsKeys.GRID_OVERRIDE_ENABLED, cfg.gridOverrideEnabled)
+                .putInt(LauncherPrefsKeys.GRID_ROWS, cfg.gridRows)
+                .putInt(LauncherPrefsKeys.GRID_COLS, cfg.gridCols)
+                .putInt(LauncherPrefsKeys.ICON_SCALE_PERCENT, cfg.iconScalePercent)
+                .putBoolean(LauncherPrefsKeys.HIDE_HOME_LABELS, cfg.hideHomeLabels)
+                .putBoolean(LauncherPrefsKeys.HIDE_DRAWER_LABELS, cfg.hideDrawerLabels)
+                .putString(LauncherPrefsKeys.DOUBLE_TAP_ACTION, cfg.doubleTapAction.id)
+                .putString(LauncherPrefsKeys.SWIPE_DOWN_ACTION, cfg.swipeDownAction.id)
+                .putString(LauncherPrefsKeys.LANDSCAPE_MODE, cfg.landscapeMode.id)
+                .putInt(LauncherPrefsKeys.MONO_SATURATION_PERCENT, cfg.monoSaturationPercent)
+                .putInt(LauncherPrefsKeys.MONO_CONTRAST_PERCENT, cfg.monoContrastPercent)
+                .putBoolean(LauncherPrefsKeys.MONO_FORCE_ALL_ICONS, cfg.monoForceAllIcons)
+                .putString(LauncherPrefsKeys.DRAWER_FOLDERS_JSON, DrawerFolderCodec.encode(cfg.drawerFolders))
+                .putBoolean(LauncherPrefsKeys.WIDGET_STACK_SHOW_DOTS, cfg.widgetStackShowDots)
+        }
+        deviceProtectedPrefs().edit().also(writer).apply()
+        val bound = service
+        if (bound != null) {
+            runCatching {
+                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
+                _configState.update { it.copy(lastSyncNote = "Launcher config synced") }
+            }.onFailure {
+                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
+                appendLog("Launcher config remote sync failed: ${it.message}")
+            }
+        } else {
+            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
+        }
     }
 
     private fun persistBoolean(key: String, value: Boolean) {

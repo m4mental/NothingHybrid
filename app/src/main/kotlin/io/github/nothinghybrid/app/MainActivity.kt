@@ -116,6 +116,9 @@ private fun NothingHybridRoot(app: NothingHybridApp) {
                 config = config,
                 onCategoryToggle = app::setCategoryEnabled,
                 onFeatureToggle = app::setFeatureEnabled,
+                onLauncherConfigUpdate = app::updateLauncherConfig,
+                onAddDrawerFolder = app::addDrawerFolder,
+                onRemoveDrawerFolder = app::removeDrawerFolder,
             )
 
             AppTab.HEALTH -> HealthScreen(

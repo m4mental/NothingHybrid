@@ -29,4 +29,5 @@ android {
 dependencies {
     compileOnly(libs.libxposed.api)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
 }
