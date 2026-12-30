@@ -7,6 +7,7 @@ import android.os.UserManager
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import io.github.nothinghybrid.core.BlurPreset
+import io.github.nothinghybrid.core.ClockStyle
 import io.github.nothinghybrid.core.CustomDrawerFolder
 import io.github.nothinghybrid.core.DrawerFolderCodec
 import io.github.nothinghybrid.core.FeatureCatalog
@@ -18,6 +19,9 @@ import io.github.nothinghybrid.core.LauncherPrefsKeys
 import io.github.nothinghybrid.core.MotionConfig
 import io.github.nothinghybrid.core.MotionPrefsKeys
 import io.github.nothinghybrid.core.PrefsKeys
+import io.github.nothinghybrid.core.StatusBarIconSlot
+import io.github.nothinghybrid.core.SystemUiConfig
+import io.github.nothinghybrid.core.SystemUiPrefsKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +42,7 @@ data class ConfigUiState(
     val featureEnabled: Map<String, Boolean> = FeatureCatalog.all.associate { it.id to it.defaultEnabled },
     val launcherConfig: LauncherConfig = LauncherConfig(),
     val motionConfig: MotionConfig = MotionConfig(),
+    val systemUiConfig: SystemUiConfig = SystemUiConfig(),
     val lastSyncNote: String = "Local cache",
 )
 
@@ -136,6 +141,12 @@ class NothingHybridApp : Application() {
         val next = transform(_configState.value.motionConfig).clamped()
         _configState.update { it.copy(motionConfig = next) }
         persistMotionConfig(next)
+    }
+
+    fun updateSystemUiConfig(transform: (SystemUiConfig) -> SystemUiConfig) {
+        val next = transform(_configState.value.systemUiConfig).clamped()
+        _configState.update { it.copy(systemUiConfig = next) }
+        persistSystemUiConfig(next)
     }
 
     fun addDrawerFolder(title: String, emoji: String) {
@@ -250,6 +261,25 @@ class NothingHybridApp : Application() {
             recentsPillLockEnabled = prefs.getBoolean(MotionPrefsKeys.RECENTS_PILL_LOCK_ENABLED, false),
             recentsKillAllEnabled = prefs.getBoolean(MotionPrefsKeys.RECENTS_KILL_ALL_ENABLED, false),
         ).clamped()
+        val systemUi = SystemUiConfig(
+            splitShadeNotifRatioPercent = prefs.getInt(
+                SystemUiPrefsKeys.SPLIT_SHADE_RATIO_PERCENT,
+                SystemUiConfig.DEFAULT_SPLIT_NOTIF_RATIO_PCT,
+            ),
+            splitShadeSwipePolish = prefs.getBoolean(SystemUiPrefsKeys.SPLIT_SHADE_SWIPE_POLISH, true),
+            hiddenIconSlots = StatusBarIconSlot.decodeCsv(
+                prefs.getString(SystemUiPrefsKeys.HIDDEN_ICON_SLOTS, null),
+            ),
+            nothingEarbudIcon = prefs.getBoolean(SystemUiPrefsKeys.NOTHING_EARBUD_ICON, true),
+            hybridClockEnabled = prefs.getBoolean(SystemUiPrefsKeys.HYBRID_CLOCK_ENABLED, false),
+            clockStyle = ClockStyle.fromId(
+                prefs.getString(SystemUiPrefsKeys.CLOCK_STYLE, ClockStyle.NDOT_HYBRID.id),
+            ),
+            clockShowSeconds = prefs.getBoolean(SystemUiPrefsKeys.CLOCK_SHOW_SECONDS, false),
+            monoNotifIconsEnabled = prefs.getBoolean(SystemUiPrefsKeys.MONO_NOTIF_ICONS_ENABLED, false),
+            monoNotifContrastPercent = prefs.getInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, 115),
+            settingsShortcutEnabled = prefs.getBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, true),
+        ).clamped()
 
         _configState.value = ConfigUiState(
             masterEnabled = master,
@@ -257,8 +287,37 @@ class NothingHybridApp : Application() {
             featureEnabled = features,
             launcherConfig = launcher,
             motionConfig = motion,
+            systemUiConfig = systemUi,
             lastSyncNote = source,
         )
+    }
+
+    private fun persistSystemUiConfig(cfg: SystemUiConfig) {
+        val writer: (SharedPreferences.Editor) -> Unit = { editor ->
+            editor.putInt(SystemUiPrefsKeys.SPLIT_SHADE_RATIO_PERCENT, cfg.splitShadeNotifRatioPercent)
+                .putBoolean(SystemUiPrefsKeys.SPLIT_SHADE_SWIPE_POLISH, cfg.splitShadeSwipePolish)
+                .putString(SystemUiPrefsKeys.HIDDEN_ICON_SLOTS, StatusBarIconSlot.encodeCsv(cfg.hiddenIconSlots))
+                .putBoolean(SystemUiPrefsKeys.NOTHING_EARBUD_ICON, cfg.nothingEarbudIcon)
+                .putBoolean(SystemUiPrefsKeys.HYBRID_CLOCK_ENABLED, cfg.hybridClockEnabled)
+                .putString(SystemUiPrefsKeys.CLOCK_STYLE, cfg.clockStyle.id)
+                .putBoolean(SystemUiPrefsKeys.CLOCK_SHOW_SECONDS, cfg.clockShowSeconds)
+                .putBoolean(SystemUiPrefsKeys.MONO_NOTIF_ICONS_ENABLED, cfg.monoNotifIconsEnabled)
+                .putInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, cfg.monoNotifContrastPercent)
+                .putBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, cfg.settingsShortcutEnabled)
+        }
+        deviceProtectedPrefs().edit().also(writer).apply()
+        val bound = service
+        if (bound != null) {
+            runCatching {
+                bound.getRemotePreferences(PrefsKeys.GROUP_CONFIG).edit().also(writer).apply()
+                _configState.update { it.copy(lastSyncNote = "SystemUI config synced") }
+            }.onFailure {
+                _configState.update { state -> state.copy(lastSyncNote = "Saved locally (remote error)") }
+                appendLog("SystemUI config remote sync failed: ${it.message}")
+            }
+        } else {
+            _configState.update { it.copy(lastSyncNote = "Saved locally (waiting for service)") }
+        }
     }
 
     private fun persistMotionConfig(cfg: MotionConfig) {

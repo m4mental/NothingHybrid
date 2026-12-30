@@ -48,7 +48,7 @@ private class PendingSystemUiHook(featureId: String) : HookModule {
         featureId = spec.id,
         scope = spec.scope,
         status = HookStatus.AWAITING_MAPPING,
-        detail = "Requires Phone (2a) NOS 5.0 SystemUI APK inspection before hooking.",
+        detail = "Requires Phone (2a) NOS 5.0 Glyph / Live Updates inspection (Phase 5).",
     )
 }
 
@@ -57,10 +57,10 @@ object SystemUiHookRegistry {
         SystemUiDiagnosticsHook(),
         SystemUiRecentsExtrasHook(),
         SystemUiBlurAndLucentHook(),
-        PendingSystemUiHook("sysui_split_shade_ratio"),
-        PendingSystemUiHook("sysui_statusbar_icons"),
-        PendingSystemUiHook("sysui_ndot_hybrid_clock"),
-        PendingSystemUiHook("sysui_mono_notif_icons"),
+        SystemUiSplitShadeHook(),
+        SystemUiStatusBarIconsHook(),
+        SystemUiHybridClockHook(),
+        SystemUiMonoNotifIconsHook(),
         PendingSystemUiHook("extras_live_glyph_bridge"),
     )
 }

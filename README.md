@@ -58,6 +58,16 @@ Inspired by the feature concepts of **Nothing2Something**, **NothingKit**, and *
 | `SystemUiBlurAndLucentHook` | `com.android.systemui` | `Window.setBackgroundBlurRadius()` + `LayoutParams.setBlurBehindRadius()` w/ thermal cap | Live |
 | `SystemUiRecentsExtrasHook` | `com.android.systemui` | `RecentsView` / `TaskView` / `OverviewActionsView` probe + RAM helper | Pending NOS 5.0 mapping |
 
+## Phase 4 Status (SystemUI & Settings Integration)
+
+| Hook | Scope | Strategy | Status |
+| :--- | :--- | :--- | :--- |
+| `SystemUiSplitShadeHook` | `com.android.systemui` | Top-edge left/right ratio via `SystemUiMath.resolveShadeTarget` | Candidate hook + safe fallback |
+| `SystemUiStatusBarIconsHook` | `com.android.systemui` | `StatusBarIconControllerImpl.setIconVisibility()` slot filter | Live candidate hook |
+| `SystemUiHybridClockHook` | `com.android.systemui` | `Clock.updateClock()` Ndot/monospace typeface + optional seconds | Live candidate hook |
+| `SystemUiMonoNotifIconsHook` | `com.android.systemui` | `StatusBarIconView` `ColorMatrixColorFilter` monochrome tint | Live (protective) |
+| `SettingsShortcutHook` | `com.android.settings` | Monochrome shortcut card injected on `SettingsHomepageActivity` | Live (protective) |
+
 ## Next Step (Phone 2a NOS 5.0 APK Mapping)
 
 Pull exact APKs from your Phone (2a) NOS 5.0 build:
