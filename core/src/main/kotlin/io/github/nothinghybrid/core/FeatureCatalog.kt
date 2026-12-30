@@ -176,20 +176,22 @@ object FeatureCatalog {
         FeatureSpec(
             id = "extras_live_glyph_bridge",
             title = "Live Updates → Glyph Bridge",
-            description = "Mirror Android 17 status bar Live Update progress onto the Phone (2a) Glyph LED strip.",
+            description = "Mirrors Android 17 progress notifications to Phone (2a) Glyph segments via broadcast bridge (quiet-hours aware).",
             category = FeatureCategory.EXTRAS,
             scope = Scopes.SYSTEM_UI,
             phase = HookPhase.PHASE_5,
             inspiration = "Phone (2a) Exclusive",
+            isLiveNow = true,
         ),
         FeatureSpec(
             id = "extras_refresh_rules",
             title = "Per-App Refresh Rate & Away Time Link",
-            description = "Enforce 60/90/120Hz rules per app and drop to 60Hz automatically during Away Time focus sessions.",
+            description = "Applies per-app 60/90/120Hz Window preferredRefreshRate rules and Away Time focus throttling.",
             category = FeatureCategory.EXTRAS,
             scope = Scopes.SYSTEM_SERVER,
             phase = HookPhase.PHASE_5,
             inspiration = "Custom",
+            isLiveNow = true,
         ),
     )
 

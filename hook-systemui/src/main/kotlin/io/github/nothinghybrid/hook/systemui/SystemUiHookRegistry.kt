@@ -40,18 +40,6 @@ class SystemUiDiagnosticsHook : HookModule {
     }
 }
 
-private class PendingSystemUiHook(featureId: String) : HookModule {
-    override val spec = FeatureCatalog.byId(featureId)
-        ?: error("Missing FeatureSpec for $featureId")
-
-    override fun install(context: HookContext): HookReport = HookReport(
-        featureId = spec.id,
-        scope = spec.scope,
-        status = HookStatus.AWAITING_MAPPING,
-        detail = "Requires Phone (2a) NOS 5.0 Glyph / Live Updates inspection (Phase 5).",
-    )
-}
-
 object SystemUiHookRegistry {
     fun modules(): List<HookModule> = listOf(
         SystemUiDiagnosticsHook(),
@@ -61,6 +49,6 @@ object SystemUiHookRegistry {
         SystemUiStatusBarIconsHook(),
         SystemUiHybridClockHook(),
         SystemUiMonoNotifIconsHook(),
-        PendingSystemUiHook("extras_live_glyph_bridge"),
+        SystemUiLiveGlyphBridgeHook(),
     )
 }

@@ -47,8 +47,11 @@ fun FeaturesScreen(
     onLauncherConfigUpdate: ((io.github.nothinghybrid.core.LauncherConfig) -> io.github.nothinghybrid.core.LauncherConfig) -> Unit,
     onMotionConfigUpdate: ((io.github.nothinghybrid.core.MotionConfig) -> io.github.nothinghybrid.core.MotionConfig) -> Unit,
     onSystemUiConfigUpdate: ((io.github.nothinghybrid.core.SystemUiConfig) -> io.github.nothinghybrid.core.SystemUiConfig) -> Unit,
+    onExtrasConfigUpdate: ((io.github.nothinghybrid.core.ExtrasConfig) -> io.github.nothinghybrid.core.ExtrasConfig) -> Unit,
     onAddDrawerFolder: (String, String) -> Unit,
     onRemoveDrawerFolder: (String) -> Unit,
+    onAddRefreshRule: (String, Int) -> Unit,
+    onRemoveRefreshRule: (String) -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf(FeatureCategory.LAUNCHER) }
     val categoryEnabled = config.categoryEnabled[selectedCategory] ?: selectedCategory.defaultEnabled
@@ -140,6 +143,17 @@ fun FeaturesScreen(
                 SystemUiSettingsPanel(
                     config = config.systemUiConfig,
                     onUpdate = onSystemUiConfigUpdate,
+                )
+            }
+        }
+
+        if (selectedCategory == FeatureCategory.EXTRAS) {
+            item {
+                ExtrasSettingsPanel(
+                    config = config.extrasConfig,
+                    onUpdate = onExtrasConfigUpdate,
+                    onAddRefreshRule = onAddRefreshRule,
+                    onRemoveRefreshRule = onRemoveRefreshRule,
                 )
             }
         }

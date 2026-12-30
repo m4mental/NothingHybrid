@@ -3,8 +3,12 @@ package io.github.nothinghybrid.hook.systemui
 import android.content.SharedPreferences
 import io.github.nothinghybrid.core.BlurPreset
 import io.github.nothinghybrid.core.ClockStyle
+import io.github.nothinghybrid.core.ExtrasConfig
+import io.github.nothinghybrid.core.ExtrasPrefsKeys
 import io.github.nothinghybrid.core.MotionConfig
 import io.github.nothinghybrid.core.MotionPrefsKeys
+import io.github.nothinghybrid.core.RefreshHz
+import io.github.nothinghybrid.core.RefreshRuleCodec
 import io.github.nothinghybrid.core.StatusBarIconSlot
 import io.github.nothinghybrid.core.SystemUiConfig
 import io.github.nothinghybrid.core.SystemUiPrefsKeys
@@ -47,6 +51,23 @@ internal object SystemUiPrefsReader {
             monoNotifIconsEnabled = prefs.getBoolean(SystemUiPrefsKeys.MONO_NOTIF_ICONS_ENABLED, false),
             monoNotifContrastPercent = prefs.getInt(SystemUiPrefsKeys.MONO_NOTIF_CONTRAST_PERCENT, 115),
             settingsShortcutEnabled = prefs.getBoolean(SystemUiPrefsKeys.SETTINGS_SHORTCUT_ENABLED, true),
+        ).clamped()
+    }
+
+    fun readExtras(prefs: SharedPreferences?): ExtrasConfig {
+        if (prefs == null) return ExtrasConfig()
+        return ExtrasConfig(
+            glyphBridgeEnabled = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_BRIDGE_ENABLED, false),
+            glyphMaxBrightnessPercent = prefs.getInt(ExtrasPrefsKeys.GLYPH_MAX_BRIGHTNESS_PERCENT, 65),
+            glyphQuietHoursEnabled = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_QUIET_HOURS_ENABLED, true),
+            glyphQuietStartHour = prefs.getInt(ExtrasPrefsKeys.GLYPH_QUIET_START_HOUR, 23),
+            glyphQuietEndHour = prefs.getInt(ExtrasPrefsKeys.GLYPH_QUIET_END_HOUR, 7),
+            glyphMirrorProgress = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_PROGRESS, true),
+            glyphMirrorCharging = prefs.getBoolean(ExtrasPrefsKeys.GLYPH_MIRROR_CHARGING, true),
+            refreshOverrideEnabled = prefs.getBoolean(ExtrasPrefsKeys.REFRESH_OVERRIDE_ENABLED, false),
+            awayTimeFocusActive = prefs.getBoolean(ExtrasPrefsKeys.AWAY_TIME_FOCUS_ACTIVE, false),
+            awayTimeTargetHz = prefs.getInt(ExtrasPrefsKeys.AWAY_TIME_TARGET_HZ, RefreshHz.HZ_60.hz),
+            refreshRules = RefreshRuleCodec.decode(prefs.getString(ExtrasPrefsKeys.REFRESH_RULES_JSON, null)),
         ).clamped()
     }
 }

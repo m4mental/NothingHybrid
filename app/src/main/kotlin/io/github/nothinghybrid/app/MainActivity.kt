@@ -119,8 +119,11 @@ private fun NothingHybridRoot(app: NothingHybridApp) {
                 onLauncherConfigUpdate = app::updateLauncherConfig,
                 onMotionConfigUpdate = app::updateMotionConfig,
                 onSystemUiConfigUpdate = app::updateSystemUiConfig,
+                onExtrasConfigUpdate = app::updateExtrasConfig,
                 onAddDrawerFolder = app::addDrawerFolder,
                 onRemoveDrawerFolder = app::removeDrawerFolder,
+                onAddRefreshRule = app::addRefreshRule,
+                onRemoveRefreshRule = app::removeRefreshRule,
             )
 
             AppTab.HEALTH -> HealthScreen(
@@ -128,6 +131,9 @@ private fun NothingHybridRoot(app: NothingHybridApp) {
                 framework = framework,
                 logs = logs,
                 onResetCrashGuard = app::resetCrashGuard,
+                onExportBackup = app::exportBackupJson,
+                onImportBackup = app::importBackupJson,
+                onLog = app::appendLog,
             )
         }
     }

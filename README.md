@@ -68,6 +68,19 @@ Inspired by the feature concepts of **Nothing2Something**, **NothingKit**, and *
 | `SystemUiMonoNotifIconsHook` | `com.android.systemui` | `StatusBarIconView` `ColorMatrixColorFilter` monochrome tint | Live (protective) |
 | `SettingsShortcutHook` | `com.android.settings` | Monochrome shortcut card injected on `SettingsHomepageActivity` | Live (protective) |
 
+## Phase 5 Status (Phone 2a Extras)
+
+| Hook | Scope | Strategy | Status |
+| :--- | :--- | :--- | :--- |
+| `SystemUiLiveGlyphBridgeHook` | `com.android.systemui` | `NotificationListenerService.onNotificationPosted()` → `GLYPH_PROGRESS` broadcast (24 segments, quiet hours, brightness cap) | Live (protective) |
+| `FrameworkRefreshRateHook` | `system` (`system_server`) | `WindowState` candidate hook applying per-app 60/90/120Hz & Away Time Focus throttling | Live candidate hook |
+
+## Phase 6 Status (Backup & Release Prep)
+
+- **Backup Export / Import:** Full schema-versioned JSON snapshot (`BackupCodec`) using Android SAF (`CreateDocument` / `OpenDocument` — zero storage permissions).
+- **Signed Release Build:** Optional `keystore.properties` support in `app/build.gradle.kts` (`1.0.0-rc1`, `versionCode = 2`), CI builds both debug & unsigned release APKs.
+- See [RELEASE_GUIDE.md](RELEASE_GUIDE.md) for keystore setup, Phone (2a) testing checklist, and recovery steps.
+
 ## Next Step (Phone 2a NOS 5.0 APK Mapping)
 
 Pull exact APKs from your Phone (2a) NOS 5.0 build:
@@ -77,7 +90,7 @@ chmod +x scripts/pull_nos5_apks.sh
 ./scripts/pull_nos5_apks.sh
 ```
 
-Inspect `nos5_apks/com.nothing.launcher.apk` in `jadx-gui` and map the real classes/methods to complete `launcher_drawer_folders`, `launcher_widget_stack`, and Phase 3 (`Recents` / `Corner Radius` / `SystemUI`).
+Inspect `nos5_apks/com.nothing.launcher.apk` and `com.android.systemui.apk` in `jadx-gui` to finalize exact mappings for `launcher_drawer_folders`, `launcher_widget_stack`, and `recents_pill_extras`.
 
 ## License
 
