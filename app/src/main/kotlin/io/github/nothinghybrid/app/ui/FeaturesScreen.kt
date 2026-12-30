@@ -46,6 +46,7 @@ fun FeaturesScreen(
     onFeatureToggle: (String, Boolean) -> Unit,
     onLauncherConfigUpdate: ((io.github.nothinghybrid.core.LauncherConfig) -> io.github.nothinghybrid.core.LauncherConfig) -> Unit,
     onMotionConfigUpdate: ((io.github.nothinghybrid.core.MotionConfig) -> io.github.nothinghybrid.core.MotionConfig) -> Unit,
+    onSystemUiConfigUpdate: ((io.github.nothinghybrid.core.SystemUiConfig) -> io.github.nothinghybrid.core.SystemUiConfig) -> Unit,
     onAddDrawerFolder: (String, String) -> Unit,
     onRemoveDrawerFolder: (String) -> Unit,
 ) {
@@ -130,6 +131,15 @@ fun FeaturesScreen(
                 MotionSettingsPanel(
                     config = config.motionConfig,
                     onUpdate = onMotionConfigUpdate,
+                )
+            }
+        }
+
+        if (selectedCategory == FeatureCategory.SYSTEM_UI) {
+            item {
+                SystemUiSettingsPanel(
+                    config = config.systemUiConfig,
+                    onUpdate = onSystemUiConfigUpdate,
                 )
             }
         }
