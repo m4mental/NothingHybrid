@@ -14,13 +14,13 @@ private class PendingFrameworkHook(featureId: String) : HookModule {
         featureId = spec.id,
         scope = spec.scope,
         status = HookStatus.AWAITING_MAPPING,
-        detail = "system_server hook kept inactive until Phase 3/5 mapping is verified on Phone (2a).",
+        detail = "system_server hook kept inactive until Phase 5 mapping is verified on Phone (2a).",
     )
 }
 
 object FrameworkHookRegistry {
     fun modules(): List<HookModule> = listOf(
-        PendingFrameworkHook("motion_corner_radius"),
+        FrameworkCornerRadiusHook(),
         PendingFrameworkHook("extras_refresh_rules"),
     )
 }

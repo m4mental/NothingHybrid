@@ -117,6 +117,7 @@ private fun NothingHybridRoot(app: NothingHybridApp) {
                 onCategoryToggle = app::setCategoryEnabled,
                 onFeatureToggle = app::setFeatureEnabled,
                 onLauncherConfigUpdate = app::updateLauncherConfig,
+                onMotionConfigUpdate = app::updateMotionConfig,
                 onAddDrawerFolder = app::addDrawerFolder,
                 onRemoveDrawerFolder = app::removeDrawerFolder,
             )

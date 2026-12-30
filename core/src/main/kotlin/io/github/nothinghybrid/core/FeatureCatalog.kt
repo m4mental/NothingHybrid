@@ -93,16 +93,17 @@ object FeatureCatalog {
         FeatureSpec(
             id = "motion_corner_radius",
             title = "Phone (2a) Corner Radius & Fluid Motion",
-            description = "Tune app open/close animation corner radius specifically to Nothing Phone (2a) bezel curves.",
+            description = "Overrides rounded_corner_radius resources to match Phone (2a) bezel curves (system scope, protective).",
             category = FeatureCategory.RECENTS,
             scope = Scopes.SYSTEM_SERVER,
             phase = HookPhase.PHASE_3,
             inspiration = "NothingKit",
+            isLiveNow = true,
         ),
         FeatureSpec(
             id = "recents_pill_extras",
             title = "Recents Pill Menu & RAM Bar",
-            description = "Show live RAM usage in Recents and add quick Lock/Pin and Clear actions to the pill menu.",
+            description = "RAM usage formatter & RecentsView / OverviewActionsView probe (awaiting NOS 5.0 mapping for pill actions).",
             category = FeatureCategory.RECENTS,
             scope = Scopes.SYSTEM_UI,
             phase = HookPhase.PHASE_3,
@@ -111,11 +112,12 @@ object FeatureCatalog {
         FeatureSpec(
             id = "ui_real_blur",
             title = "Real Blur & Lucent Translucency",
-            description = "Fine-tune real Gaussian blur and Lucent glass opacity with lightweight Dimensity 7200 Pro fallback.",
+            description = "Tunes Window.setBackgroundBlurRadius() with Dimensity 7200 Pro thermal-safe blur cap.",
             category = FeatureCategory.RECENTS,
             scope = Scopes.SYSTEM_UI,
             phase = HookPhase.PHASE_3,
             inspiration = "NothingKit",
+            isLiveNow = true,
         ),
 
         // Phase 4: SystemUI & Settings
